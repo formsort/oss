@@ -28,9 +28,19 @@ jobs:
     permissions:
       id-token: write # Needed by craft for npm OIDC
     steps:
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write # release branch, merge, tag, GitHub release
+          permission-actions: read # CI tarball artifact
+          permission-checks: read # wait for CI
+          permission-statuses: read # wait for CI
+          permission-pull-requests: read # changelog entries
       - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.FS_RELEASE_GITHUB_PAT }}
+          token: ${{ steps.app-token.outputs.token }}
           fetch-depth: 0
       - uses: ./.github/actions/setup-node
         with:
@@ -38,7 +48,7 @@ jobs:
           cache: 'false'
       - name: Publish with Craft
         env:
-          GITHUB_TOKEN: ${{ secrets.FS_RELEASE_GITHUB_PAT }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
           CRAFT_LOG_LEVEL: ${{ secrets.CRAFT_LOG_LEVEL }}
         run: |
           pnpm --filter @formsort/${{ github.event.inputs.package }} exec craft prepare --publish ${{ github.event.inputs.version }}
